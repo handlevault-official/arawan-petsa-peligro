@@ -9,7 +9,7 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white)
 
-[☕ Support on Ko-fi](https://ko-fi.com/handlevaultofficial)
+[🌐 Open the App](https://handlevault-official.github.io/arawan-petsa-peligro/) · [☕ Support on Ko-fi](https://ko-fi.com/handlevaultofficial)
 
 </div>
 
