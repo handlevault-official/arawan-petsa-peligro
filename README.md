@@ -1,14 +1,42 @@
-# Arawan Petsa de Peligro
+<div align="center">
+
+<img src="./assets/arawan-petsa-peligro.png" alt="Android phone showing a calendar with danger days highlighted and a warning card" width="700" />
+
+# ⚠️ Arawan Petsa de Peligro
 
 **Know the risk before the day catches you off guard—a day and date danger tracker right on your Android device.**
 
-Built for fast, clear tracking of dates, days, and risk/danger levels (`peligro`) without extra clutter. Part of **HandleVault Digital**.
+![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
+![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white)
 
-## Why Use It?
-* **Native Kotlin Android App:** Lightweight, fast, and built specifically for Android devices.
-* **Focused on Dates & Risk (`Peligro`):** Clear logging and visibility for dates and days that need closer attention.
-* **Straightforward & Easy to Follow:** No fluff—just what matters for the day.
+[☕ Support on Ko-fi](https://ko-fi.com/handlevaultofficial)
 
-## Support
+</div>
+
+---
+
+## 📖 About
+
+Built for fast, clear tracking of dates, days, and risk/danger levels (`peligro`) without extra clutter.
+
+Part of **HandleVault Digital**.
+
+## ✨ Why Use It?
+
+- 📱 **Native Kotlin Android App:** Lightweight, fast, and built specifically for Android devices.
+- 📅 **Focused on Dates & Risk (`Peligro`):** Clear logging and visibility for dates and days that need closer attention.
+- 🎯 **Straightforward & Easy to Follow:** No fluff, just what matters for the day.
+
+## ☕ Support
+
 If **Arawan Petsa de Peligro** from **HandleVault Digital** helps you out, you can support the project on Ko-fi:
-* **Ko-fi:** https://ko-fi.com/handlevaultofficial
+
+👉 **https://ko-fi.com/handlevaultofficial**
+
+---
+
+<div align="center">
+
+Made with ⚠️ by **HandleVault Digital**
+
+</div>
