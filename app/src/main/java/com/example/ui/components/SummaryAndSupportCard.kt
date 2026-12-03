@@ -51,7 +51,7 @@ fun SummaryAndSupportCard(
       modifier = Modifier.fillMaxWidth(),
       shape = MaterialTheme.shapes.large,
       colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+      border = handleVaultCardBorder(),
       elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
       Column(
@@ -61,10 +61,10 @@ fun SummaryAndSupportCard(
         Text(
           text = "Shareable Survival Summary",
           style = MaterialTheme.typography.titleLarge,
-          color = MaterialTheme.colorScheme.onSurface,
+          color = palette.redAccent,
         )
         Surface(
-          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
           shape = MaterialTheme.shapes.small,
           modifier = Modifier.fillMaxWidth(),
         ) {
@@ -78,13 +78,13 @@ fun SummaryAndSupportCard(
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(10.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Button(
+          PowerGreenPillButton(
             onClick = onCopySummary,
             modifier = Modifier
               .weight(1f)
               .testTag("copy_summary_button"),
-            shape = MaterialTheme.shapes.small,
           ) {
             Icon(
               imageVector = Icons.Filled.ContentCopy,
@@ -92,17 +92,19 @@ fun SummaryAndSupportCard(
               modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(stringResource(R.string.copy_summary))
+            Text(stringResource(R.string.copy_summary), style = MaterialTheme.typography.labelLarge)
           }
 
           OutlinedButton(
             onClick = onShareSummary,
             modifier = Modifier.testTag("share_summary_button"),
-            shape = MaterialTheme.shapes.small,
+            shape = PillShape,
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
           ) {
             Icon(
               imageVector = Icons.Filled.Share,
               contentDescription = "Share summary",
+              tint = palette.redAccent,
               modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -117,7 +119,7 @@ fun SummaryAndSupportCard(
       modifier = Modifier.fillMaxWidth(),
       shape = MaterialTheme.shapes.large,
       colors = CardDefaults.cardColors(containerColor = palette.kofiBg),
-      border = BorderStroke(1.dp, palette.kofiBorder),
+      border = BorderStroke(1.5.dp, palette.kofiBorder),
     ) {
       Column(
         modifier = Modifier.padding(20.dp),
@@ -129,7 +131,7 @@ fun SummaryAndSupportCard(
         ) {
           Surface(
             color = palette.kofiAccent.copy(alpha = 0.16f),
-            shape = MaterialTheme.shapes.small,
+            shape = PillShape,
           ) {
             Icon(
               imageVector = Icons.Filled.Coffee,
@@ -143,7 +145,7 @@ fun SummaryAndSupportCard(
           Text(
             text = "Pag May Pera Na Reminder ☕",
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = palette.redAccent,
           )
         }
 
@@ -157,9 +159,9 @@ fun SummaryAndSupportCard(
           onClick = onOpenKofi,
           colors = ButtonDefaults.buttonColors(
             containerColor = palette.kofiAccent,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            contentColor = androidx.compose.ui.graphics.Color.White,
           ),
-          shape = MaterialTheme.shapes.small,
+          shape = PillShape,
           modifier = Modifier
             .fillMaxWidth()
             .testTag("kofi_button"),

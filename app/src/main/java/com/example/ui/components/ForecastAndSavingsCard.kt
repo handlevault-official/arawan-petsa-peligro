@@ -61,7 +61,7 @@ fun ForecastAndSavingsCard(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    border = handleVaultCardBorder(),
     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
   ) {
     Column(
@@ -78,11 +78,11 @@ fun ForecastAndSavingsCard(
           Text(
             text = "Savings Progress",
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = palette.redAccent,
           )
           Surface(
-            color = palette.safeContainer,
-            shape = RoundedCornerShape(50),
+            color = palette.redSoft,
+            shape = PillShape,
           ) {
             Text(
               text = if (state.targetSavings > 0.0) {
@@ -91,19 +91,19 @@ fun ForecastAndSavingsCard(
                 "Jar: ${PesoFormatter.format(state.totalSavingsAccumulated)}"
               },
               style = MaterialTheme.typography.labelSmall,
-              color = palette.onSafeContainer,
+              color = palette.onRedSoft,
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
           }
         }
 
-        val track = MaterialTheme.colorScheme.surfaceVariant
-        val barColor = palette.safeColor
+        val track = palette.redSoft
+        val barColor = palette.redAccent
         Canvas(
           modifier = Modifier
             .fillMaxWidth()
             .height(12.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(PillShape)
             .testTag("savings_progress_bar")
         ) {
           drawRoundRect(

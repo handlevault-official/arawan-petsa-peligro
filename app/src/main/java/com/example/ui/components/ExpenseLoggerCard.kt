@@ -1,8 +1,14 @@
 package com.example.ui.components
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,9 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DirectionsTransit
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.TableView
@@ -25,6 +33,8 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -43,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,7 +64,9 @@ import com.example.model.DateHelper
 import com.example.model.ExpenseCategory
 import com.example.model.PesoFormatter
 import com.example.model.computeRoundUpChange
+import com.example.model.parseVoiceExpense
 import com.example.ui.theme.LocalSurvivalPalette
+import java.util.Locale
 
 @Composable
 fun ExpenseLoggerCard(
@@ -65,16 +78,53 @@ fun ExpenseLoggerCard(
   onSelectRoundUpIncrement: (Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val context = LocalContext.current
   val palette = LocalSurvivalPalette.current
   var amountText by remember { mutableStateOf("") }
   var noteText by remember { mutableStateOf("") }
   var selectedCategory by remember { mutableStateOf(ExpenseCategory.PAGKAIN) }
+  var voiceStatus by remember { mutableStateOf<String?>(null) }
+  var historyFilter by remember { mutableStateOf<ExpenseCategory?>(null) }
+  var filterMenuExpanded by remember { mutableStateOf(false) }
+
+  val speechAvailable = remember(context) {
+    val probeIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    probeIntent.resolveActivity(context.packageManager) != null
+  }
+
+  val voiceLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.StartActivityForResult()
+  ) { result ->
+    if (result.resultCode == Activity.RESULT_OK) {
+      val spoken = result.data
+        ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+        ?.firstOrNull()
+        .orEmpty()
+      if (spoken.isNotBlank()) {
+        val parsed = parseVoiceExpense(spoken)
+        parsed.category?.let { selectedCategory = it }
+        parsed.amount?.let { amt ->
+          amountText = if (amt % 1.0 == 0.0) {
+            amt.toLong().toString()
+          } else {
+            String.format(Locale.US, "%.2f", amt)
+          }
+        }
+        if (parsed.note.isNotBlank()) {
+          noteText = parsed.note
+        }
+        val amtLabel = parsed.amount?.let { PesoFormatter.formatExactIfNeeded(it) } ?: "no amount found"
+        val catLabel = (parsed.category ?: selectedCategory).label
+        voiceStatus = "Heard \"$spoken\" → $catLabel • $amtLabel"
+      }
+    }
+  }
 
   Card(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    border = handleVaultCardBorder(),
     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
   ) {
     Column(
@@ -90,7 +140,7 @@ fun ExpenseLoggerCard(
           Text(
             text = "Quick Expense Logger",
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = palette.redAccent,
           )
           Text(
             text = "Subtracts & recalculates allowance instantly",
@@ -100,13 +150,13 @@ fun ExpenseLoggerCard(
         }
         if (state.totalSpent > 0.0) {
           Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(50),
+            color = palette.redSoft,
+            shape = PillShape,
           ) {
             Text(
               text = "Spent: ${PesoFormatter.format(state.totalSpent)}",
               style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              color = palette.onRedSoft,
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             )
           }
@@ -125,6 +175,7 @@ fun ExpenseLoggerCard(
           FilterChip(
             selected = isSelected,
             onClick = { selectedCategory = category },
+            shape = PillShape,
             leadingIcon = {
               Icon(
                 imageVector = categoryIcon(category),
@@ -134,9 +185,9 @@ fun ExpenseLoggerCard(
             },
             label = { Text(category.label) },
             colors = FilterChipDefaults.filterChipColors(
-              selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-              selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-              selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              selectedContainerColor = palette.safeContainer,
+              selectedLabelColor = palette.onSafeContainer,
+              selectedLeadingIconColor = palette.onSafeContainer,
             ),
             modifier = Modifier.testTag("category_${category.name}"),
           )
@@ -247,34 +298,90 @@ fun ExpenseLoggerCard(
         }
       }
 
-      Button(
-        onClick = {
-          if (parsedAmount > 0.0) {
-            onLogExpense(parsedAmount, selectedCategory, noteText)
-            amountText = ""
-            noteText = ""
-          }
-        },
-        enabled = parsedAmount > 0.0,
-        modifier = Modifier
-          .fillMaxWidth()
-          .testTag("log_spend_button"),
-        shape = MaterialTheme.shapes.small,
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(
-          imageVector = Icons.Filled.AddCircle,
-          contentDescription = null,
-          modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          text = if (parsedAmount > 0.0) {
-            "Log ${PesoFormatter.format(parsedAmount)} (${selectedCategory.shortTag})"
-          } else {
-            "Log Spend (₱)"
+        OutlinedButton(
+          onClick = {
+            if (!speechAvailable) {
+              voiceStatus = "Speech recognition unavailable on this device. Type amount manually."
+              return@OutlinedButton
+            }
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+              putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+              putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-PH")
+              putExtra(RecognizerIntent.EXTRA_PROMPT, "Say expense, e.g. \"Pagkain 150\"")
+            }
+            try {
+              voiceLauncher.launch(intent)
+            } catch (_: Exception) {
+              voiceStatus = "Speech recognition unavailable on this device. Type amount manually."
+            }
           },
-          style = MaterialTheme.typography.labelLarge,
-        )
+          modifier = Modifier.testTag("voice_log_button"),
+          shape = PillShape,
+          border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.Mic,
+            contentDescription = "Voice log expense",
+            tint = palette.redAccent,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text("Voice Log", style = MaterialTheme.typography.labelLarge)
+        }
+
+        PowerGreenPillButton(
+          onClick = {
+            if (parsedAmount > 0.0) {
+              onLogExpense(parsedAmount, selectedCategory, noteText)
+              amountText = ""
+              noteText = ""
+              voiceStatus = null
+            }
+          },
+          enabled = parsedAmount > 0.0,
+          modifier = Modifier
+            .weight(1f)
+            .testTag("log_spend_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.AddCircle,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+          Text(
+            text = if (parsedAmount > 0.0) {
+              "Log ${PesoFormatter.format(parsedAmount)} (${selectedCategory.shortTag})"
+            } else {
+              "Log Spend (₱)"
+            },
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+
+      voiceStatus?.let { statusMsg ->
+        Surface(
+          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+          shape = MaterialTheme.shapes.small,
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("voice_log_status"),
+        ) {
+          Text(
+            text = statusMsg,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+          )
+        }
       }
 
       HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
@@ -300,6 +407,12 @@ fun ExpenseLoggerCard(
           )
         }
       } else {
+        val filteredExpenses = if (historyFilter == null) {
+          state.expenses
+        } else {
+          state.expenses.filter { it.category == historyFilter }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -307,25 +420,83 @@ fun ExpenseLoggerCard(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = "Recent Spends (${state.expenses.size})",
+              text = "Recent Spends (${filteredExpenses.size})",
               style = MaterialTheme.typography.labelLarge,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(
-              onClick = onExportCsv,
-              modifier = Modifier.testTag("export_csv_button"),
-              shape = MaterialTheme.shapes.small,
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
             ) {
-              Icon(
-                imageVector = Icons.Filled.TableView,
-                contentDescription = "Export expense history as CSV",
-                modifier = Modifier.size(16.dp),
-              )
-              Spacer(modifier = Modifier.width(6.dp))
-              Text("Export CSV", style = MaterialTheme.typography.labelMedium)
+              Box {
+                OutlinedButton(
+                  onClick = { filterMenuExpanded = true },
+                  modifier = Modifier.testTag("expense_filter_dropdown"),
+                  shape = PillShape,
+                  border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                  Text(
+                    text = historyFilter?.label ?: "All",
+                    style = MaterialTheme.typography.labelMedium,
+                  )
+                  Icon(
+                    imageVector = Icons.Filled.ArrowDropDown,
+                    contentDescription = "Filter expense history by category",
+                    tint = palette.redAccent,
+                    modifier = Modifier.size(18.dp),
+                  )
+                }
+                DropdownMenu(
+                  expanded = filterMenuExpanded,
+                  onDismissRequest = { filterMenuExpanded = false },
+                ) {
+                  DropdownMenuItem(
+                    text = { Text("All Categories") },
+                    onClick = {
+                      historyFilter = null
+                      filterMenuExpanded = false
+                    },
+                    modifier = Modifier.testTag("filter_option_all"),
+                  )
+                  ExpenseCategory.entries.forEach { cat ->
+                    DropdownMenuItem(
+                      text = { Text(cat.label) },
+                      onClick = {
+                        historyFilter = cat
+                        filterMenuExpanded = false
+                      },
+                      modifier = Modifier.testTag("filter_option_${cat.name}"),
+                    )
+                  }
+                }
+              }
+
+              OutlinedButton(
+                onClick = onExportCsv,
+                modifier = Modifier.testTag("export_csv_button"),
+                shape = PillShape,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.TableView,
+                  contentDescription = "Export expense history as CSV",
+                  tint = palette.redAccent,
+                  modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("CSV", style = MaterialTheme.typography.labelMedium)
+              }
             }
           }
-          state.expenses.take(8).forEach { entry ->
+          if (filteredExpenses.isEmpty()) {
+            Text(
+              text = "No spends logged under ${historyFilter?.label ?: "this filter"}.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(vertical = 4.dp),
+            )
+          }
+          filteredExpenses.take(8).forEach { entry ->
             Surface(
               color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
               shape = MaterialTheme.shapes.small,

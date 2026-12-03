@@ -71,11 +71,13 @@ fun WisdomAndCoachCard(
     }
   }
 
+  val palette = com.example.ui.theme.LocalSurvivalPalette.current
+
   Card(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    border = handleVaultCardBorder(),
     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
   ) {
     Column(
@@ -93,13 +95,13 @@ fun WisdomAndCoachCard(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = RoundedCornerShape(10.dp),
+            color = palette.redSoft,
+            shape = PillShape,
           ) {
             Icon(
               imageVector = Icons.Filled.AutoAwesome,
               contentDescription = null,
-              tint = MaterialTheme.colorScheme.onSecondaryContainer,
+              tint = palette.redAccent,
               modifier = Modifier
                 .padding(8.dp)
                 .size(20.dp),
@@ -109,7 +111,7 @@ fun WisdomAndCoachCard(
             Text(
               text = "Budgeting Wisdom",
               style = MaterialTheme.typography.titleLarge,
-              color = MaterialTheme.colorScheme.onSurface,
+              color = palette.redAccent,
             )
             Text(
               text = "Daily Taglish tip for Petsa De Peligro",
@@ -171,7 +173,7 @@ fun WisdomAndCoachCard(
       }
 
       if (state.aiCoachEnabled) {
-        Button(
+        PowerGreenPillButton(
           onClick = {
             if (ttsReady) {
               tts.speak(state.wisdomQuote, TextToSpeech.QUEUE_FLUSH, null, "arawan_wisdom")
@@ -180,7 +182,6 @@ fun WisdomAndCoachCard(
           modifier = Modifier
             .fillMaxWidth()
             .testTag("listen_advice_button"),
-          shape = MaterialTheme.shapes.small,
         ) {
           Icon(
             imageVector = Icons.Filled.VolumeUp,
@@ -188,7 +189,7 @@ fun WisdomAndCoachCard(
             modifier = Modifier.size(18.dp),
           )
           Spacer(modifier = Modifier.width(8.dp))
-          Text("Listen to Advice")
+          Text("Listen to Advice", style = MaterialTheme.typography.labelLarge)
         }
       }
 
@@ -237,7 +238,8 @@ fun WisdomAndCoachCard(
           modifier = Modifier
             .fillMaxWidth()
             .testTag("test_reminder_button"),
-          shape = MaterialTheme.shapes.small,
+          shape = PillShape,
+          border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
         ) {
           Text("Send Reminder Notification Now")
         }

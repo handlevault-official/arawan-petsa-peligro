@@ -71,6 +71,18 @@ data class ExpenseEntry(
   val timestampMillis: Long,
 )
 
+data class PaisaPisoEntry(
+  val id: String,
+  val expenseId: String,
+  val expenseAmount: Double,
+  val roundUpSaved: Double,
+  val roundedToAmount: Double,
+  val increment: Int,
+  val category: ExpenseCategory,
+  val note: String,
+  val timestampMillis: Long,
+)
+
 data class BudgetUiState(
   val remainingBalance: Double = 3500.0,
   val balanceInputText: String = "3500",
@@ -88,14 +100,17 @@ data class BudgetUiState(
   val roundUpEnabled: Boolean = false,
   val roundUpIncrement: Int = 10,
   val paisaPisoJar: Double = 0.0,
+  val paisaPisoHistory: List<PaisaPisoEntry> = emptyList(),
   val checkInSavedTotal: Double = 0.0,
   val streakCount: Int = 0,
   val lastCheckInEpochDay: Long = -1L,
   val lastCheckInStatus: DailyCheckInStatus = DailyCheckInStatus.NONE,
   val aiCoachEnabled: Boolean = true,
   val reminderEnabled: Boolean = false,
+  val calculatorDailySpend: Double = 350.0,
+  val calculatorDailySpendText: String = "350",
   val wisdomQuote: String = defaultWisdomQuotes().random(Random(System.currentTimeMillis())),
-  val isDarkMode: Boolean = false,
+  val isDarkMode: Boolean? = null,
   val isLoaded: Boolean = false,
 ) {
   val todayEpochDay: Long
@@ -141,6 +156,32 @@ data class BudgetUiState(
   val totalSpent: Double
     get() = expenses.sumOf { it.amount }
 
+  val todaySpent: Double
+    get() {
+      val today = todayEpochDay
+      return expenses
+        .filter { DateHelper.millisToEpochDay(it.timestampMillis) == today }
+        .sumOf { it.amount }
+    }
+
+  val todayStartSafeAllowance: Double
+    get() = ((spendableBalance + todaySpent) / daysRemaining).coerceAtLeast(0.0)
+
+  val dailyConsumedRatio: Float
+    get() = when {
+      todaySpent <= 0.0 -> 0f
+      todayStartSafeAllowance <= 0.0 -> 1.5f
+      else -> (todaySpent / todayStartSafeAllowance).toFloat().coerceAtLeast(0f)
+    }
+
+  fun dayElapsedPaceRatio(
+    hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+    minute: Int = Calendar.getInstance().get(Calendar.MINUTE),
+  ): Float {
+    val totalMinutes = (hourOfDay.coerceIn(0, 23) * 60 + minute.coerceIn(0, 59)).toFloat()
+    return (totalMinutes / 1440f).coerceIn(0.05f, 1f)
+  }
+
   val effectiveCriticalThreshold: Double
     get() = if (hardDailyLimit > 0.0) hardDailyLimit else 200.0
 
@@ -171,6 +212,9 @@ data class BudgetUiState(
 
   val totalSavingsAccumulated: Double
     get() = paisaPisoJar + checkInSavedTotal
+
+  val averageRoundUpDeposit: Double
+    get() = if (paisaPisoHistory.isEmpty()) 0.0 else paisaPisoHistory.sumOf { it.roundUpSaved } / paisaPisoHistory.size
 
   val savingsGoalProgressRatio: Float
     get() = if (targetSavings <= 0.0) 0f else (totalSavingsAccumulated / targetSavings).toFloat().coerceIn(0f, 1f)
@@ -225,12 +269,119 @@ data class BudgetUiState(
   fun expenseEpochDays(): Set<Long> {
     return expenses.map { DateHelper.millisToEpochDay(it.timestampMillis) }.toSet()
   }
+
+  /**
+   * 7-day cash balance decline projection from Day 0 through Day 7 at the given daily spend rate.
+   */
+  fun sevenDayDeclineProjection(dailyExpense: Double = calculatorDailySpend): List<Pair<Int, Double>> {
+    val startCash = (remainingBalance - lockedEmergencyFund).coerceAtLeast(0.0)
+    val rate = dailyExpense.coerceAtLeast(0.0)
+    return (0..7).map { day ->
+      day to (startCash - rate * day)
+    }
+  }
+
+  fun sevenDayTotalDecline(dailyExpense: Double = calculatorDailySpend): Double {
+    return dailyExpense.coerceAtLeast(0.0) * 7.0
+  }
+
+  fun dayCashHitsZero(dailyExpense: Double = calculatorDailySpend): Int? {
+    val startCash = (remainingBalance - lockedEmergencyFund).coerceAtLeast(0.0)
+    val rate = dailyExpense.coerceAtLeast(0.0)
+    if (rate <= 0.0) return null
+    val exactDay = startCash / rate
+    return if (exactDay <= 7.0) {
+      kotlin.math.ceil(exactDay).toInt().coerceIn(1, 7)
+    } else {
+      null
+    }
+  }
 }
 
 fun computeRoundUpChange(amount: Double, increment: Int): Double {
   if (amount <= 0.0 || increment <= 0) return 0.0
   val rem = amount % increment.toDouble()
   return if (rem <= 0.0001) 0.0 else (increment.toDouble() - rem)
+}
+
+data class ParsedVoiceExpense(
+  val amount: Double?,
+  val category: ExpenseCategory?,
+  val note: String,
+)
+
+fun parseVoiceExpense(transcript: String): ParsedVoiceExpense {
+  val trimmed = transcript.trim()
+  if (trimmed.isBlank()) return ParsedVoiceExpense(null, null, "")
+
+  val lower = trimmed.lowercase(Locale.US)
+
+  // Extract first positive numeric amount (handles commas, ₱, PHP, pesos)
+  val amountRegex = Regex("""(?:₱|php|p)?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?""")
+  val amountMatch = amountRegex.find(lower)
+  val parsedAmount = amountMatch?.let { match ->
+    val whole = match.groupValues[1].replace(",", "")
+    val frac = match.groupValues[2]
+    val combined = if (frac.isNotEmpty()) "$whole.$frac" else whole
+    combined.toDoubleOrNull()?.takeIf { it > 0.0 }
+  }
+
+  val pagkainKeywords = listOf(
+    "pagkain", "food", "lunch", "dinner", "breakfast", "merienda", "kain", "ulams", "ulam",
+    "rice", "siomai", "coffee", "kape", "milk tea", "milktea", "snack", "snacks", "grocery", "groceries"
+  )
+  val pamasaheKeywords = listOf(
+    "pamasahe", "load", "jeep", "jeepney", "tricycle", "trike", "bus", "mrt", "lrt",
+    "grab", "angkas", "joyride", "taxi", "commute", "fare", "gas", "gasoline", "parking", "data"
+  )
+  val billsKeywords = listOf(
+    "bills", "bill", "meralco", "maynilad", "manila water", "water", "electric", "electricity",
+    "kuryente", "tubig", "internet", "wifi", "pldt", "globe", "converge", "rent", "upa", "netflix", "utility"
+  )
+  val ibaPaKeywords = listOf("iba pa", "ibapa", "other", "others", "misc", "miscellaneous")
+
+  val matchedPair: Pair<ExpenseCategory, String?> = when {
+    pagkainKeywords.firstOrNull { containsWordOrPhrase(lower, it) } != null -> {
+      ExpenseCategory.PAGKAIN to pagkainKeywords.first { containsWordOrPhrase(lower, it) }
+    }
+    pamasaheKeywords.firstOrNull { containsWordOrPhrase(lower, it) } != null -> {
+      ExpenseCategory.PAMASAHE_LOAD to pamasaheKeywords.first { containsWordOrPhrase(lower, it) }
+    }
+    billsKeywords.firstOrNull { containsWordOrPhrase(lower, it) } != null -> {
+      ExpenseCategory.BILLS to billsKeywords.first { containsWordOrPhrase(lower, it) }
+    }
+    ibaPaKeywords.firstOrNull { containsWordOrPhrase(lower, it) } != null -> {
+      ExpenseCategory.IBA_PA to ibaPaKeywords.first { containsWordOrPhrase(lower, it) }
+    }
+    else -> ExpenseCategory.IBA_PA to null
+  }
+
+  var noteCleanup = trimmed
+  if (amountMatch != null) {
+    noteCleanup = noteCleanup.removeRange(amountMatch.range)
+  }
+  noteCleanup = noteCleanup
+    .replace(Regex("""\b(pesos?|php)\b""", RegexOption.IGNORE_CASE), "")
+    .replace(Regex("""\s+"""), " ")
+    .trim()
+
+  val matchedKeyword = matchedPair.second
+  if (matchedKeyword != null && noteCleanup.equals(matchedKeyword, ignoreCase = true)) {
+    noteCleanup = ""
+  } else if (matchedKeyword != null && noteCleanup.lowercase(Locale.US).startsWith("$matchedKeyword ")) {
+    noteCleanup = noteCleanup.substring(matchedKeyword.length).trim()
+  }
+
+  return ParsedVoiceExpense(
+    amount = parsedAmount,
+    category = matchedPair.first,
+    note = noteCleanup,
+  )
+}
+
+private fun containsWordOrPhrase(text: String, keyword: String): Boolean {
+  val escaped = Regex.escape(keyword)
+  return Regex("""\b$escaped\b""").containsMatchIn(text)
 }
 
 fun defaultTipidCuts(): List<TipidCut> = listOf(
@@ -299,6 +450,11 @@ object PesoFormatter {
     val safe = if (amount.isNaN() || amount.isInfinite()) 0.0 else amount.coerceAtLeast(0.0)
     val formatted = if (showDecimals) exactFormat.format(safe) else decimalFormat.format(safe)
     return "₱$formatted"
+  }
+
+  fun formatExactIfNeeded(amount: Double): String {
+    val safe = if (amount.isNaN() || amount.isInfinite()) 0.0 else amount.coerceAtLeast(0.0)
+    return format(safe, showDecimals = safe % 1.0 != 0.0)
   }
 
   fun formatSigned(amount: Double): String {

@@ -8,10 +8,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,6 +80,9 @@ import com.example.model.DateHelper
 import com.example.model.PesoFormatter
 import com.example.model.SurvivalStatus
 import com.example.ui.theme.LocalSurvivalPalette
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,10 +128,10 @@ fun SurvivalHeroCard(
     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
     label = "statusBg",
   )
-  val gaugeProgress by animateFloatAsState(
-    targetValue = state.survivalGaugeProgress,
+  val dailyConsumedAnim by animateFloatAsState(
+    targetValue = state.dailyConsumedRatio.coerceIn(0f, 1f),
     animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
-    label = "gaugeProgress",
+    label = "dailyConsumedAnim",
   )
   val runwayRatio by animateFloatAsState(
     targetValue = state.balanceRemainingRatio,
@@ -138,7 +141,7 @@ fun SurvivalHeroCard(
 
   val isCriticalGlow = state.status == SurvivalStatus.CRITICAL
   val cardBorderColor by animateColorAsState(
-    targetValue = if (isCriticalGlow) palette.criticalColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+    targetValue = if (isCriticalGlow) palette.criticalColor else MaterialTheme.colorScheme.outline,
     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
     label = "cardBorderColor",
   )
@@ -160,7 +163,7 @@ fun SurvivalHeroCard(
       ),
     shape = MaterialTheme.shapes.large,
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(if (isCriticalGlow) 1.8.dp else 1.dp, cardBorderColor),
+    border = BorderStroke(if (isCriticalGlow) 2.dp else 1.5.dp, cardBorderColor),
     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
   ) {
     Column(
@@ -206,8 +209,8 @@ fun SurvivalHeroCard(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Surface(
-            color = palette.tightContainer,
-            shape = RoundedCornerShape(50),
+            color = palette.redSoft,
+            shape = PillShape,
             modifier = Modifier.testTag("streak_badge"),
           ) {
             Row(
@@ -218,20 +221,20 @@ fun SurvivalHeroCard(
               Icon(
                 imageVector = Icons.Filled.LocalFireDepartment,
                 contentDescription = "Allowance streak",
-                tint = palette.onTightContainer,
+                tint = palette.redAccent,
                 modifier = Modifier.size(14.dp),
               )
               Text(
                 text = "${state.streakCount}d streak",
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.onTightContainer,
+                color = palette.onRedSoft,
               )
             }
           }
 
           Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(50),
+            color = palette.safeContainer,
+            shape = PillShape,
             modifier = Modifier.testTag("paisa_piso_badge"),
           ) {
             Row(
@@ -242,21 +245,36 @@ fun SurvivalHeroCard(
               Icon(
                 imageVector = Icons.Filled.Savings,
                 contentDescription = "Paisa-Piso jar",
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = palette.onSafeContainer,
                 modifier = Modifier.size(14.dp),
               )
               Text(
                 text = PesoFormatter.format(state.paisaPisoJar),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = palette.onSafeContainer,
               )
             }
           }
         }
       }
 
-      // Main Safe Daily Allowance + Circular Survival Arc
-      Row(
+      // Total Balance Daily Progress Ring + Safe Daily Allowance
+      val rawConsumedRatio = state.dailyConsumedRatio
+      val paceRatio = remember(state.expenses.size) { state.dayElapsedPaceRatio() }
+      val ringColor = when {
+        rawConsumedRatio > 1.0f -> palette.criticalColor
+        rawConsumedRatio > paceRatio + 0.15f || rawConsumedRatio > 0.75f -> palette.tightColor
+        else -> palette.safeColor
+      }
+      val paceLabel = when {
+        rawConsumedRatio > 1.0f -> "Over today's safe pace"
+        rawConsumedRatio > paceRatio + 0.15f -> "Faster than recommended pace"
+        state.todaySpent <= 0.0 -> "Fresh daily allowance ready"
+        else -> "On track with recommended pace"
+      }
+      val consumedPct = (rawConsumedRatio * 100f).roundToInt()
+
+      BoxWithConstraints(
         modifier = Modifier
           .fillMaxWidth()
           .drawBehind {
@@ -291,104 +309,188 @@ fun SurvivalHeroCard(
             }
           )
           .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        Column(
-          modifier = Modifier.weight(1f),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          Text(
-            text = "SAFE ARAWAN ALLOWANCE",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Text(
-            text = "${PesoFormatter.format(state.baseDailyAllowance)}/day",
-            style = MaterialTheme.typography.displayMedium,
-            color = if (isCriticalGlow) palette.criticalColor else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.testTag("daily_allowance_text"),
-          )
-          if (state.isBelowHardLimit) {
-            Text(
-              text = "Below your ${PesoFormatter.format(state.hardDailyLimit)}/day hard limit!",
-              style = MaterialTheme.typography.labelMedium,
-              color = palette.criticalColor,
-              fontWeight = FontWeight.Bold,
-              modifier = Modifier.testTag("hard_limit_warning_text"),
-            )
-          }
-          if (state.targetSavings > 0.0) {
-            Text(
-              text = "Set aside ${PesoFormatter.format(state.dailySavingsNeeded)}/day to save ${PesoFormatter.format(state.targetSavings)}",
-              style = MaterialTheme.typography.labelMedium,
-              color = if (state.isSavingsGoalExceedingBalance) palette.criticalColor else MaterialTheme.colorScheme.primary,
-              fontWeight = FontWeight.SemiBold,
-              modifier = Modifier.testTag("daily_savings_needed_text"),
-            )
-          }
-          if (state.tipidDailyBoost > 0.0) {
-            Text(
-              text = "+${PesoFormatter.format(state.tipidDailyBoost)}/day freed via Tipid Cuts",
-              style = MaterialTheme.typography.labelMedium,
-              color = palette.safeColor,
-              fontWeight = FontWeight.SemiBold,
-            )
-          } else if (state.targetSavings <= 0.0 && !state.isBelowHardLimit) {
-            Text(
-              text = state.status.taglishHint,
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        val compactHero = maxWidth < 360.dp
+        val ringContent: @Composable () -> Unit = {
+          Box(
+            modifier = Modifier
+              .size(134.dp)
+              .testTag("daily_progress_ring"),
+            contentAlignment = Alignment.Center,
+          ) {
+            val trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+            val paceTickColor = MaterialTheme.colorScheme.onSurface
+            Canvas(modifier = Modifier.size(130.dp)) {
+              val strokeWidth = 10.dp.toPx()
+              val diameter = size.minDimension - strokeWidth
+              val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+              val arcSize = Size(diameter, diameter)
+
+              drawArc(
+                color = trackColor,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+              )
+              if (dailyConsumedAnim > 0f) {
+                drawArc(
+                  color = ringColor,
+                  startAngle = -90f,
+                  sweepAngle = 360f * dailyConsumedAnim,
+                  useCenter = false,
+                  topLeft = topLeft,
+                  size = arcSize,
+                  style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                )
+              }
+
+              // Recommended pace marker along the ring
+              val paceAngleRad = Math.toRadians((-90f + 360f * paceRatio).toDouble())
+              val radius = diameter / 2f
+              val center = Offset(size.width / 2f, size.height / 2f)
+              val innerR = radius - strokeWidth * 0.65f
+              val outerR = radius + strokeWidth * 0.65f
+              drawLine(
+                color = paceTickColor.copy(alpha = 0.75f),
+                start = Offset(
+                  center.x + (innerR * cos(paceAngleRad)).toFloat(),
+                  center.y + (innerR * sin(paceAngleRad)).toFloat(),
+                ),
+                end = Offset(
+                  center.x + (outerR * cos(paceAngleRad)).toFloat(),
+                  center.y + (outerR * sin(paceAngleRad)).toFloat(),
+                ),
+                strokeWidth = 2.5.dp.toPx(),
+                cap = StrokeCap.Round,
+              )
+            }
+
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              modifier = Modifier.padding(horizontal = 14.dp),
+            ) {
+              Text(
+                text = "TOTAL BALANCE",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              Text(
+                text = PesoFormatter.format(state.remainingBalance),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("hero_total_balance_text"),
+              )
+              Text(
+                text = "$consumedPct% today",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = ringColor,
+              )
+            }
           }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // Custom Canvas Radial Survival Gauge
-        Box(
-          modifier = Modifier.size(76.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          val trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-          Canvas(modifier = Modifier.size(72.dp)) {
-            val strokeWidth = 8.dp.toPx()
-            val diameter = size.minDimension - strokeWidth
-            val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
-            val arcSize = Size(diameter, diameter)
-
-            drawArc(
-              color = trackColor,
-              startAngle = 135f,
-              sweepAngle = 270f,
-              useCenter = false,
-              topLeft = topLeft,
-              size = arcSize,
-              style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        val allowanceContent: @Composable (Modifier) -> Unit = { colMod ->
+          Column(
+            modifier = colMod,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "SAFE ARAWAN ALLOWANCE",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(50),
+              ) {
+                Text(
+                  text = "${state.daysRemaining}d left",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = statusColor,
+                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+              }
+            }
+            Text(
+              text = "${PesoFormatter.format(state.baseDailyAllowance)}/day",
+              style = MaterialTheme.typography.displayMedium,
+              color = if (isCriticalGlow) palette.criticalColor else MaterialTheme.colorScheme.onSurface,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.testTag("daily_allowance_text"),
             )
-            drawArc(
-              color = statusColor,
-              startAngle = 135f,
-              sweepAngle = 270f * gaugeProgress,
-              useCenter = false,
-              topLeft = topLeft,
-              size = arcSize,
-              style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+            Text(
+              text = "Today: ${PesoFormatter.format(state.todaySpent)} / ${PesoFormatter.format(state.todayStartSafeAllowance)} • $paceLabel",
+              style = MaterialTheme.typography.labelMedium,
+              color = ringColor,
+              fontWeight = FontWeight.SemiBold,
+              modifier = Modifier.testTag("daily_pace_status_text"),
             )
+            if (state.isBelowHardLimit) {
+              Text(
+                text = "Below your ${PesoFormatter.format(state.hardDailyLimit)}/day hard limit!",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.criticalColor,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("hard_limit_warning_text"),
+              )
+            }
+            if (state.targetSavings > 0.0) {
+              Text(
+                text = "Set aside ${PesoFormatter.format(state.dailySavingsNeeded)}/day to save ${PesoFormatter.format(state.targetSavings)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (state.isSavingsGoalExceedingBalance) palette.criticalColor else MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.testTag("daily_savings_needed_text"),
+              )
+            }
+            if (state.tipidDailyBoost > 0.0) {
+              Text(
+                text = "+${PesoFormatter.format(state.tipidDailyBoost)}/day freed via Tipid Cuts",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.safeColor,
+                fontWeight = FontWeight.SemiBold,
+              )
+            } else if (state.targetSavings <= 0.0 && !state.isBelowHardLimit) {
+              Text(
+                text = state.status.taglishHint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
           }
-          Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-              text = "${state.daysRemaining}",
-              style = MaterialTheme.typography.titleLarge,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-              text = if (state.daysRemaining == 1) "DAY" else "DAYS",
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        }
+
+        if (compactHero) {
+          Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            ringContent()
+            allowanceContent(Modifier.fillMaxWidth())
+          }
+        } else {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+          ) {
+            ringContent()
+            allowanceContent(Modifier.weight(1f))
           }
         }
       }
@@ -411,19 +513,19 @@ fun SurvivalHeroCard(
             color = statusColor,
           )
         }
-        val barTrack = MaterialTheme.colorScheme.surfaceVariant
+        val barTrack = palette.redSoft
         Canvas(
           modifier = Modifier
             .fillMaxWidth()
             .height(10.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(PillShape)
         ) {
           drawRoundRect(
             color = barTrack,
             cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
           )
           drawRoundRect(
-            color = statusColor,
+            color = palette.redAccent,
             size = Size(width = size.width * runwayRatio.coerceAtLeast(0.02f), height = size.height),
             cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
           )
@@ -479,10 +581,11 @@ fun SurvivalHeroCard(
             Button(
               onClick = { onCheckInToday(true) },
               colors = ButtonDefaults.buttonColors(
-                containerColor = if (state.todayCheckInStatus == DailyCheckInStatus.MET) palette.safeColor else MaterialTheme.colorScheme.primaryContainer,
-                contentColor = if (state.todayCheckInStatus == DailyCheckInStatus.MET) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                containerColor = if (state.todayCheckInStatus == DailyCheckInStatus.MET) palette.safeColor else palette.safeContainer,
+                contentColor = palette.onSafeContainer,
               ),
-              shape = MaterialTheme.shapes.small,
+              shape = PillShape,
+              border = BorderStroke(1.5.dp, palette.greenBorder),
               modifier = Modifier
                 .weight(1f)
                 .testTag("checkin_met_button"),
@@ -495,10 +598,11 @@ fun SurvivalHeroCard(
             OutlinedButton(
               onClick = { onCheckInToday(false) },
               colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = if (state.todayCheckInStatus == DailyCheckInStatus.EXCEEDED) palette.criticalContainer else Color.Transparent,
-                contentColor = if (state.todayCheckInStatus == DailyCheckInStatus.EXCEEDED) palette.onCriticalContainer else MaterialTheme.colorScheme.onSurface,
+                containerColor = if (state.todayCheckInStatus == DailyCheckInStatus.EXCEEDED) palette.redSoft else Color.Transparent,
+                contentColor = if (state.todayCheckInStatus == DailyCheckInStatus.EXCEEDED) palette.onRedSoft else MaterialTheme.colorScheme.onSurface,
               ),
-              shape = MaterialTheme.shapes.small,
+              border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+              shape = PillShape,
               modifier = Modifier
                 .weight(1f)
                 .testTag("checkin_exceeded_button"),
@@ -554,6 +658,8 @@ fun SurvivalHeroCard(
             AssistChip(
               onClick = { onAdjustBalance(delta) },
               label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+              shape = PillShape,
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
               modifier = Modifier.testTag("adjust_${delta.toInt()}"),
             )
           }
@@ -625,9 +731,10 @@ fun SurvivalHeroCard(
               selected = state.targetSavings == goal,
               onClick = { onSelectQuickSavings(goal) },
               label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+              shape = PillShape,
               colors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedContainerColor = palette.safeContainer,
+                selectedLabelColor = palette.onSafeContainer,
               ),
               modifier = Modifier.testTag("quick_savings_${goal.toInt()}"),
             )
@@ -696,16 +803,17 @@ fun SurvivalHeroCard(
               selected = state.hardDailyLimit == limit,
               onClick = { onSelectQuickHardLimit(limit) },
               label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+              shape = PillShape,
               colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = if (state.isBelowHardLimit && state.hardDailyLimit == limit) {
                   palette.criticalContainer
                 } else {
-                  MaterialTheme.colorScheme.primaryContainer
+                  palette.safeContainer
                 },
                 selectedLabelColor = if (state.isBelowHardLimit && state.hardDailyLimit == limit) {
                   palette.onCriticalContainer
                 } else {
-                  MaterialTheme.colorScheme.onPrimaryContainer
+                  palette.onSafeContainer
                 },
               ),
               modifier = Modifier.testTag("quick_hard_limit_${limit.toInt()}"),
@@ -737,12 +845,14 @@ fun SurvivalHeroCard(
           OutlinedButton(
             onClick = { showDatePicker = true },
             modifier = Modifier.testTag("pick_payday_button"),
-            shape = MaterialTheme.shapes.small,
+            shape = PillShape,
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
           ) {
             Icon(
               imageVector = Icons.Filled.CalendarMonth,
               contentDescription = "Pick next payday date",
+              tint = palette.redAccent,
               modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -762,9 +872,10 @@ fun SurvivalHeroCard(
               selected = selected,
               onClick = { onSelectQuickDays(days) },
               label = { Text("$days days") },
+              shape = PillShape,
               colors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedContainerColor = palette.safeContainer,
+                selectedLabelColor = palette.onSafeContainer,
               ),
               modifier = Modifier.testTag("quick_days_$days"),
             )

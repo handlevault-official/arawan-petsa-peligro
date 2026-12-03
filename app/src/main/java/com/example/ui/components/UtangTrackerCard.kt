@@ -57,7 +57,7 @@ fun UtangTrackerCard(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    border = handleVaultCardBorder(),
     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
   ) {
     Column(
@@ -75,13 +75,13 @@ fun UtangTrackerCard(
           modifier = Modifier.weight(1f),
         ) {
           Surface(
-            color = palette.criticalContainer,
-            shape = RoundedCornerShape(10.dp),
+            color = palette.redSoft,
+            shape = PillShape,
           ) {
             Icon(
               imageVector = Icons.Filled.AccountBalanceWallet,
               contentDescription = null,
-              tint = palette.onCriticalContainer,
+              tint = palette.redAccent,
               modifier = Modifier
                 .padding(8.dp)
                 .size(20.dp),
@@ -91,7 +91,7 @@ fun UtangTrackerCard(
             Text(
               text = "Utang & Bills Tracker",
               style = MaterialTheme.typography.titleLarge,
-              color = MaterialTheme.colorScheme.onSurface,
+              color = palette.redAccent,
             )
             Text(
               text = "Deducted for your real daily allowance",
@@ -167,10 +167,11 @@ fun UtangTrackerCard(
           selected = isRecurring,
           onClick = { isRecurring = !isRecurring },
           label = { Text("Recurring bill") },
+          shape = PillShape,
         )
 
         val parsedAmount = amountText.toDoubleOrNull() ?: 0.0
-        Button(
+        PowerGreenPillButton(
           onClick = {
             if (titleText.isNotBlank() && parsedAmount > 0.0) {
               onAddUtang(titleText, parsedAmount, isRecurring)
@@ -180,7 +181,6 @@ fun UtangTrackerCard(
             }
           },
           enabled = titleText.isNotBlank() && parsedAmount > 0.0,
-          shape = MaterialTheme.shapes.small,
           modifier = Modifier.testTag("add_utang_button"),
         ) {
           Icon(
@@ -189,7 +189,7 @@ fun UtangTrackerCard(
             modifier = Modifier.size(16.dp),
           )
           Spacer(modifier = Modifier.width(6.dp))
-          Text("Add Obligation")
+          Text("Add Obligation", style = MaterialTheme.typography.labelLarge)
         }
       }
 

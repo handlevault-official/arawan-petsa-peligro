@@ -15,6 +15,7 @@ import com.example.model.DailyCheckInStatus
 import com.example.model.DateHelper
 import com.example.model.ExpenseCategory
 import com.example.model.ExpenseEntry
+import com.example.model.PaisaPisoEntry
 import com.example.model.UtangItem
 import com.example.model.defaultTipidCuts
 import com.example.model.defaultWisdomQuotes
@@ -44,12 +45,14 @@ class BudgetRepository(private val context: Context) {
     val ROUND_UP_ENABLED = booleanPreferencesKey("round_up_enabled")
     val ROUND_UP_INCREMENT = intPreferencesKey("round_up_increment")
     val PAISA_PISO_JAR = doublePreferencesKey("paisa_piso_jar")
+    val PAISA_PISO_HISTORY_JSON = stringPreferencesKey("paisa_piso_history_json")
     val CHECK_IN_SAVED_TOTAL = doublePreferencesKey("check_in_saved_total")
     val STREAK_COUNT = intPreferencesKey("streak_count")
     val LAST_CHECK_IN_DAY = longPreferencesKey("last_check_in_day")
     val LAST_CHECK_IN_STATUS = stringPreferencesKey("last_check_in_status")
     val AI_COACH_ENABLED = booleanPreferencesKey("ai_coach_enabled")
     val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
+    val CALCULATOR_DAILY_SPEND = doublePreferencesKey("calculator_daily_spend")
     val IS_DARK_MODE = booleanPreferencesKey("is_dark_mode")
   }
 
@@ -74,7 +77,8 @@ class BudgetRepository(private val context: Context) {
     } ?: DailyCheckInStatus.NONE
     val aiCoachEnabled = prefs[Keys.AI_COACH_ENABLED] ?: true
     val reminderEnabled = prefs[Keys.REMINDER_ENABLED] ?: false
-    val isDark = prefs[Keys.IS_DARK_MODE] ?: false
+    val calculatorDailySpend = prefs[Keys.CALCULATOR_DAILY_SPEND] ?: 350.0
+    val isDark: Boolean? = prefs[Keys.IS_DARK_MODE]
 
     val activeIds = parseStringSet(prefs[Keys.ACTIVE_CUTS_JSON])
     val cuts = defaultTipidCuts().map { cut ->
@@ -83,6 +87,7 @@ class BudgetRepository(private val context: Context) {
 
     val utangItems = parseUtangItems(prefs[Keys.UTANG_ITEMS_JSON])
     val expenses = parseExpenses(prefs[Keys.EXPENSES_JSON])
+    val paisaPisoHistory = parsePaisaPisoHistory(prefs[Keys.PAISA_PISO_HISTORY_JSON])
 
     BudgetUiState(
       remainingBalance = remaining,
@@ -101,12 +106,15 @@ class BudgetRepository(private val context: Context) {
       roundUpEnabled = roundUpEnabled,
       roundUpIncrement = roundUpIncrement,
       paisaPisoJar = paisaPisoJar,
+      paisaPisoHistory = paisaPisoHistory,
       checkInSavedTotal = checkInSavedTotal,
       streakCount = streakCount,
       lastCheckInEpochDay = lastCheckInDay,
       lastCheckInStatus = lastCheckInStatus,
       aiCoachEnabled = aiCoachEnabled,
       reminderEnabled = reminderEnabled,
+      calculatorDailySpend = calculatorDailySpend,
+      calculatorDailySpendText = if (calculatorDailySpend <= 0.0) "" else formatEditable(calculatorDailySpend),
       wisdomQuote = defaultWisdomQuotes().random(Random(System.currentTimeMillis())),
       isDarkMode = isDark,
       isLoaded = true,
@@ -138,19 +146,27 @@ class BudgetRepository(private val context: Context) {
       prefs[Keys.LAST_CHECK_IN_STATUS] = state.lastCheckInStatus.name
       prefs[Keys.AI_COACH_ENABLED] = state.aiCoachEnabled
       prefs[Keys.REMINDER_ENABLED] = state.reminderEnabled
-      prefs[Keys.IS_DARK_MODE] = state.isDarkMode
+      prefs[Keys.CALCULATOR_DAILY_SPEND] = state.calculatorDailySpend
+      if (state.isDarkMode != null) {
+        prefs[Keys.IS_DARK_MODE] = state.isDarkMode
+      } else {
+        prefs.remove(Keys.IS_DARK_MODE)
+      }
       prefs[Keys.ACTIVE_CUTS_JSON] = encodeStringList(
         state.tipidCuts.filter { it.isEnabled }.map { it.id }
       )
       prefs[Keys.UTANG_ITEMS_JSON] = encodeUtangItems(state.utangItems)
       prefs[Keys.EXPENSES_JSON] = encodeExpenses(state.expenses)
+      prefs[Keys.PAISA_PISO_HISTORY_JSON] = encodePaisaPisoHistory(state.paisaPisoHistory)
     }
   }
 
-  suspend fun reset(keepDarkMode: Boolean) {
+  suspend fun reset(keepDarkMode: Boolean?) {
     context.budgetDataStore.edit { prefs ->
       prefs.clear()
-      prefs[Keys.IS_DARK_MODE] = keepDarkMode
+      if (keepDarkMode != null) {
+        prefs[Keys.IS_DARK_MODE] = keepDarkMode
+      }
     }
   }
 
@@ -239,6 +255,55 @@ class BudgetRepository(private val context: Context) {
             ExpenseEntry(
               id = obj.optString("id", "$i"),
               amount = obj.optDouble("amount", 0.0),
+              category = category,
+              note = obj.optString("note", ""),
+              timestampMillis = obj.optLong("timestampMillis", System.currentTimeMillis()),
+            )
+          )
+        }
+      }
+    } catch (_: Exception) {
+      emptyList()
+    }
+  }
+
+  private fun encodePaisaPisoHistory(items: List<PaisaPisoEntry>): String {
+    val array = JSONArray()
+    items.forEach { entry ->
+      val obj = JSONObject().apply {
+        put("id", entry.id)
+        put("expenseId", entry.expenseId)
+        put("expenseAmount", entry.expenseAmount)
+        put("roundUpSaved", entry.roundUpSaved)
+        put("roundedToAmount", entry.roundedToAmount)
+        put("increment", entry.increment)
+        put("category", entry.category.name)
+        put("note", entry.note)
+        put("timestampMillis", entry.timestampMillis)
+      }
+      array.put(obj)
+    }
+    return array.toString()
+  }
+
+  private fun parsePaisaPisoHistory(raw: String?): List<PaisaPisoEntry> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return try {
+      val array = JSONArray(raw)
+      buildList {
+        for (i in 0 until array.length()) {
+          val obj = array.getJSONObject(i)
+          val categoryName = obj.optString("category", ExpenseCategory.IBA_PA.name)
+          val category = ExpenseCategory.entries.firstOrNull { it.name == categoryName }
+            ?: ExpenseCategory.IBA_PA
+          add(
+            PaisaPisoEntry(
+              id = obj.optString("id", "$i"),
+              expenseId = obj.optString("expenseId", ""),
+              expenseAmount = obj.optDouble("expenseAmount", 0.0),
+              roundUpSaved = obj.optDouble("roundUpSaved", 0.0),
+              roundedToAmount = obj.optDouble("roundedToAmount", 0.0),
+              increment = obj.optInt("increment", 10),
               category = category,
               note = obj.optString("note", ""),
               timestampMillis = obj.optLong("timestampMillis", System.currentTimeMillis()),

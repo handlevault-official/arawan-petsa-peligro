@@ -8,78 +8,76 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val PlusJakartaSansFamily = FontFamily(
-  Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-  Font(R.font.plus_jakarta_sans, FontWeight.Medium),
-  Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-  Font(R.font.plus_jakarta_sans, FontWeight.Bold),
+val DmSerifDisplayFamily = FontFamily(
+  Font(R.font.dm_serif_display, FontWeight.Normal),
 )
 
-val JetBrainsMonoFamily = FontFamily(
-  Font(R.font.jetbrains_mono, FontWeight.Medium),
-  Font(R.font.jetbrains_mono, FontWeight.Bold),
+val DmSansFamily = FontFamily(
+  Font(R.font.dm_sans, FontWeight.Normal),
+  Font(R.font.dm_sans, FontWeight.Medium),
+  Font(R.font.dm_sans, FontWeight.Bold),
 )
 
 val AppTypography = Typography(
   displayLarge = TextStyle(
-    fontFamily = JetBrainsMonoFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 40.sp,
-    lineHeight = 46.sp,
-    letterSpacing = (-1.0).sp,
-  ),
-  displayMedium = TextStyle(
-    fontFamily = JetBrainsMonoFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 30.sp,
-    lineHeight = 36.sp,
+    fontFamily = DmSerifDisplayFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 38.sp,
+    lineHeight = 44.sp,
     letterSpacing = (-0.5).sp,
   ),
+  displayMedium = TextStyle(
+    fontFamily = DmSerifDisplayFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 30.sp,
+    lineHeight = 36.sp,
+    letterSpacing = (-0.25).sp,
+  ),
   headlineMedium = TextStyle(
-    fontFamily = PlusJakartaSansFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 22.sp,
-    lineHeight = 28.sp,
+    fontFamily = DmSerifDisplayFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 24.sp,
+    lineHeight = 30.sp,
   ),
   titleLarge = TextStyle(
-    fontFamily = PlusJakartaSansFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 18.sp,
-    lineHeight = 24.sp,
+    fontFamily = DmSerifDisplayFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 20.sp,
+    lineHeight = 26.sp,
   ),
   titleMedium = TextStyle(
-    fontFamily = PlusJakartaSansFamily,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 15.sp,
-    lineHeight = 21.sp,
+    fontFamily = DmSerifDisplayFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 17.sp,
+    lineHeight = 22.sp,
   ),
   bodyLarge = TextStyle(
-    fontFamily = PlusJakartaSansFamily,
+    fontFamily = DmSansFamily,
     fontWeight = FontWeight.Normal,
     fontSize = 15.sp,
     lineHeight = 22.sp,
   ),
   bodyMedium = TextStyle(
-    fontFamily = PlusJakartaSansFamily,
+    fontFamily = DmSansFamily,
     fontWeight = FontWeight.Normal,
     fontSize = 13.sp,
     lineHeight = 19.sp,
   ),
   labelLarge = TextStyle(
-    fontFamily = PlusJakartaSansFamily,
-    fontWeight = FontWeight.SemiBold,
+    fontFamily = DmSansFamily,
+    fontWeight = FontWeight.Bold,
     fontSize = 13.sp,
     lineHeight = 18.sp,
   ),
   labelMedium = TextStyle(
-    fontFamily = PlusJakartaSansFamily,
+    fontFamily = DmSansFamily,
     fontWeight = FontWeight.Medium,
     fontSize = 12.sp,
     lineHeight = 16.sp,
   ),
   labelSmall = TextStyle(
-    fontFamily = JetBrainsMonoFamily,
-    fontWeight = FontWeight.Medium,
+    fontFamily = DmSansFamily,
+    fontWeight = FontWeight.Bold,
     fontSize = 11.sp,
     lineHeight = 15.sp,
   ),

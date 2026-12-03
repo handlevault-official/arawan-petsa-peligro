@@ -46,19 +46,14 @@ fun LockedEmergencyBucketCard(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
     colors = CardDefaults.cardColors(
-      containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+      containerColor = MaterialTheme.colorScheme.surface,
     ),
-    border = BorderStroke(
-      width = 1.dp,
-      color = if (state.lockedEmergencyFund > 0.0) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-      } else {
-        MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
-      },
+    border = handleVaultCardBorder(
+      if (state.lockedEmergencyFund > 0.0) palette.greenBorder else null
     ),
   ) {
     Column(
-      modifier = Modifier.padding(16.dp),
+      modifier = Modifier.padding(18.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Row(
@@ -71,15 +66,15 @@ fun LockedEmergencyBucketCard(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(10.dp),
+            color = palette.redSoft,
+            shape = PillShape,
           ) {
             Icon(
               imageVector = Icons.Filled.Lock,
               contentDescription = "Locked Emergency Fund",
-              tint = MaterialTheme.colorScheme.primary,
+              tint = palette.redAccent,
               modifier = Modifier
-                .padding(7.dp)
+                .padding(8.dp)
                 .size(18.dp),
             )
           }
@@ -87,7 +82,7 @@ fun LockedEmergencyBucketCard(
             Text(
               text = "Locked Emergency Fund",
               style = MaterialTheme.typography.titleMedium,
-              color = MaterialTheme.colorScheme.onSurface,
+              color = palette.redAccent,
             )
             Text(
               text = "Reserved & excluded from daily spend",
@@ -98,8 +93,8 @@ fun LockedEmergencyBucketCard(
         }
 
         Surface(
-          color = palette.tightContainer,
-          shape = RoundedCornerShape(50),
+          color = palette.redSoft,
+          shape = PillShape,
         ) {
           Text(
             text = if (state.lockedEmergencyFund > 0.0) {
@@ -109,7 +104,7 @@ fun LockedEmergencyBucketCard(
             },
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = palette.onTightContainer,
+            color = palette.onRedSoft,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
           )
         }
@@ -139,9 +134,10 @@ fun LockedEmergencyBucketCard(
             selected = state.lockedEmergencyFund == amt,
             onClick = { onSelectQuickLockedFund(amt) },
             label = { Text(label) },
+            shape = PillShape,
             colors = FilterChipDefaults.filterChipColors(
-              selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-              selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              selectedContainerColor = palette.safeContainer,
+              selectedLabelColor = palette.onSafeContainer,
             ),
             modifier = Modifier.testTag("quick_locked_${amt.toInt()}"),
           )

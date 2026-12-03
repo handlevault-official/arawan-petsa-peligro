@@ -46,7 +46,7 @@ fun TipidCutsCard(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    border = handleVaultCardBorder(),
     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
   ) {
     Column(
@@ -63,13 +63,13 @@ fun TipidCutsCard(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = RoundedCornerShape(10.dp),
+            color = palette.redSoft,
+            shape = PillShape,
           ) {
             Icon(
               imageVector = Icons.Filled.Bolt,
               contentDescription = null,
-              tint = MaterialTheme.colorScheme.onSecondaryContainer,
+              tint = palette.redAccent,
               modifier = Modifier
                 .padding(8.dp)
                 .size(20.dp),
@@ -79,7 +79,7 @@ fun TipidCutsCard(
             Text(
               text = "Emergency Tipid Cuts",
               style = MaterialTheme.typography.titleLarge,
-              color = MaterialTheme.colorScheme.onSurface,
+              color = palette.redAccent,
             )
             Text(
               text = "Toggle cuts to stretch your runway",
@@ -149,19 +149,19 @@ fun TipidCutsCard(
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         state.tipidCuts.forEach { cut ->
           val rowBg = if (cut.isEnabled) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            palette.safeContainer
           } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
           }
           Surface(
             color = rowBg,
             shape = MaterialTheme.shapes.small,
             border = BorderStroke(
-              width = 1.dp,
+              width = 1.5.dp,
               color = if (cut.isEnabled) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                palette.greenBorder
               } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
               },
             ),
             modifier = Modifier

@@ -9,6 +9,7 @@ import com.example.model.DailyCheckInStatus
 import com.example.model.DateHelper
 import com.example.model.ExpenseCategory
 import com.example.model.ExpenseEntry
+import com.example.model.PaisaPisoEntry
 import com.example.model.PesoFormatter
 import com.example.model.UtangItem
 import com.example.model.computeRoundUpChange
@@ -194,12 +195,13 @@ class BudgetViewModel(
 
   fun logExpense(amount: Double, category: ExpenseCategory, note: String): Double {
     if (amount <= 0.0) return 0.0
+    val nowMillis = System.currentTimeMillis()
     val entry = ExpenseEntry(
       id = UUID.randomUUID().toString(),
       amount = amount,
       category = category,
       note = note.trim(),
-      timestampMillis = System.currentTimeMillis(),
+      timestampMillis = nowMillis,
     )
     val current = _uiState.value
     val roundUpChange = if (current.roundUpEnabled) {
@@ -207,12 +209,28 @@ class BudgetViewModel(
     } else {
       0.0
     }
+    val jarEntry = if (roundUpChange > 0.0) {
+      PaisaPisoEntry(
+        id = UUID.randomUUID().toString(),
+        expenseId = entry.id,
+        expenseAmount = amount,
+        roundUpSaved = roundUpChange,
+        roundedToAmount = amount + roundUpChange,
+        increment = current.roundUpIncrement,
+        category = category,
+        note = note.trim(),
+        timestampMillis = nowMillis,
+      )
+    } else {
+      null
+    }
     updateAndPersist { state ->
       val nextBalance = (state.remainingBalance - amount - roundUpChange).coerceAtLeast(0.0)
       state.copy(
         remainingBalance = nextBalance,
         balanceInputText = formatEditableNumber(nextBalance),
         paisaPisoJar = state.paisaPisoJar + roundUpChange,
+        paisaPisoHistory = if (jarEntry != null) listOf(jarEntry) + state.paisaPisoHistory else state.paisaPisoHistory,
         expenses = listOf(entry) + state.expenses,
       )
     }
@@ -222,10 +240,14 @@ class BudgetViewModel(
   fun undoExpense(expenseId: String) {
     updateAndPersist { current ->
       val target = current.expenses.firstOrNull { it.id == expenseId } ?: return@updateAndPersist current
-      val restoredBalance = current.remainingBalance + target.amount
+      val linkedJar = current.paisaPisoHistory.firstOrNull { it.expenseId == expenseId }
+      val jarRefund = linkedJar?.roundUpSaved ?: 0.0
+      val restoredBalance = current.remainingBalance + target.amount + jarRefund
       current.copy(
         remainingBalance = restoredBalance,
         balanceInputText = formatEditableNumber(restoredBalance),
+        paisaPisoJar = (current.paisaPisoJar - jarRefund).coerceAtLeast(0.0),
+        paisaPisoHistory = current.paisaPisoHistory.filterNot { it.expenseId == expenseId },
         expenses = current.expenses.filterNot { it.id == expenseId },
       )
     }
@@ -288,9 +310,30 @@ class BudgetViewModel(
     }
   }
 
-  fun toggleDarkMode() {
+  fun onCalculatorDailySpendChange(rawText: String) {
+    val filtered = sanitizeDecimalInput(rawText)
+    val parsed = filtered.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
     updateAndPersist { current ->
-      current.copy(isDarkMode = !current.isDarkMode)
+      current.copy(
+        calculatorDailySpendText = filtered,
+        calculatorDailySpend = parsed,
+      )
+    }
+  }
+
+  fun selectCalculatorPreset(amount: Double) {
+    val safe = amount.coerceAtLeast(0.0)
+    updateAndPersist { current ->
+      current.copy(
+        calculatorDailySpend = safe,
+        calculatorDailySpendText = if (safe == 0.0) "" else formatEditableNumber(safe),
+      )
+    }
+  }
+
+  fun toggleDarkMode(currentIsDark: Boolean) {
+    updateAndPersist { current ->
+      current.copy(isDarkMode = !currentIsDark)
     }
   }
 

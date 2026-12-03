@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -23,10 +24,12 @@ class MainActivity : ComponentActivity() {
         factory = BudgetViewModel.Factory(repository)
       )
       val state by viewModel.uiState.collectAsStateWithLifecycle()
+      val effectiveDark = state.isDarkMode ?: isSystemInDarkTheme()
 
-      ArawanBudgetTheme(darkTheme = state.isDarkMode) {
+      ArawanBudgetTheme(darkTheme = effectiveDark) {
         ArawanBudgetScreen(
           state = state,
+          isDarkMode = effectiveDark,
           summaryPreview = viewModel.buildSurvivalSummary(),
           expensesCsv = viewModel.buildExpensesCsv(),
           onBalanceInputChange = viewModel::onBalanceInputChange,
@@ -50,7 +53,9 @@ class MainActivity : ComponentActivity() {
           onRefreshWisdom = viewModel::refreshWisdomQuote,
           onToggleAiCoach = viewModel::toggleAiCoach,
           onSetReminderEnabled = viewModel::setReminderEnabled,
-          onToggleDarkMode = viewModel::toggleDarkMode,
+          onCalculatorDailySpendChange = viewModel::onCalculatorDailySpendChange,
+          onSelectCalculatorPreset = viewModel::selectCalculatorPreset,
+          onToggleDarkMode = { viewModel.toggleDarkMode(effectiveDark) },
           onResetPlan = viewModel::resetPlan,
         )
       }

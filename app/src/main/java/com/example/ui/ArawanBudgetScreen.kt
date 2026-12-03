@@ -9,7 +9,10 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,7 +27,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
@@ -51,12 +53,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.components.PillShape
+import com.example.ui.theme.LocalSurvivalPalette
 import com.example.model.BudgetUiState
 import com.example.model.ExpenseCategory
 import com.example.model.PesoFormatter
@@ -64,6 +70,8 @@ import com.example.notifications.ReminderHelper
 import com.example.ui.components.ExpenseLoggerCard
 import com.example.ui.components.ForecastAndSavingsCard
 import com.example.ui.components.LockedEmergencyBucketCard
+import com.example.ui.components.PaisaPisoJarHistoryCard
+import com.example.ui.components.PetsaDePeligroCalculatorCard
 import com.example.ui.components.SummaryAndSupportCard
 import com.example.ui.components.SurvivalHeroCard
 import com.example.ui.components.TipidCutsCard
@@ -77,6 +85,7 @@ private const val KOFI_URL = "https://ko-fi.com/handlevaultofficial"
 @Composable
 fun ArawanBudgetScreen(
   state: BudgetUiState,
+  isDarkMode: Boolean,
   summaryPreview: String,
   expensesCsv: String,
   onBalanceInputChange: (String) -> Unit,
@@ -100,6 +109,8 @@ fun ArawanBudgetScreen(
   onRefreshWisdom: () -> Unit,
   onToggleAiCoach: () -> Unit,
   onSetReminderEnabled: (Boolean) -> Unit,
+  onCalculatorDailySpendChange: (String) -> Unit,
+  onSelectCalculatorPreset: (Double) -> Unit,
   onToggleDarkMode: () -> Unit,
   onResetPlan: () -> Unit,
 ) {
@@ -125,75 +136,104 @@ fun ArawanBudgetScreen(
     }
   }
 
-  Scaffold(
-    modifier = Modifier.fillMaxSize(),
-    contentWindowInsets = WindowInsets.safeDrawing,
-    containerColor = MaterialTheme.colorScheme.background,
-    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-    topBar = {
-      TopAppBar(
-        colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = MaterialTheme.colorScheme.background,
-          titleContentColor = MaterialTheme.colorScheme.onBackground,
-        ),
-        title = {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Surface(
-              color = MaterialTheme.colorScheme.primaryContainer,
-              shape = RoundedCornerShape(10.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Filled.Shield,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                  .padding(7.dp)
-                  .size(20.dp),
-              )
-            }
-            Column {
-              Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              Text(
-                text = stringResource(R.string.subtitle_tagline),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-          }
-        },
-        actions = {
-          IconButton(
-            onClick = onToggleDarkMode,
-            modifier = Modifier.testTag("theme_toggle_button"),
-          ) {
-            Icon(
-              imageVector = if (state.isDarkMode) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-              contentDescription = stringResource(R.string.cd_toggle_theme),
-            )
-          }
-          IconButton(
-            onClick = { showResetDialog = true },
-            modifier = Modifier.testTag("reset_plan_button"),
-          ) {
-            Icon(
-              imageVector = Icons.Filled.RestartAlt,
-              contentDescription = stringResource(R.string.cd_reset_plan),
-            )
-          }
-        },
+  val palette = LocalSurvivalPalette.current
+
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(
+        Brush.verticalGradient(
+          colors = listOf(palette.pageGradientTop, palette.pageGradientBottom)
+        )
       )
-    },
-  ) { innerPadding ->
+  ) {
+    Scaffold(
+      modifier = Modifier.fillMaxSize(),
+      contentWindowInsets = WindowInsets.safeDrawing,
+      containerColor = Color.Transparent,
+      snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+      topBar = {
+        TopAppBar(
+          colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            titleContentColor = MaterialTheme.colorScheme.onBackground,
+          ),
+          title = {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              Surface(
+                color = palette.redSoft,
+                shape = PillShape,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.Shield,
+                  contentDescription = null,
+                  tint = palette.redAccent,
+                  modifier = Modifier
+                    .padding(8.dp)
+                    .size(20.dp),
+                )
+              }
+              Column {
+                Text(
+                  text = stringResource(R.string.app_name),
+                  style = MaterialTheme.typography.headlineMedium,
+                  color = palette.redAccent,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                  text = stringResource(R.string.subtitle_tagline),
+                  style = MaterialTheme.typography.labelMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
+          },
+          actions = {
+            Surface(
+              color = MaterialTheme.colorScheme.surface,
+              shape = PillShape,
+              border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+              modifier = Modifier.padding(end = 6.dp),
+            ) {
+              IconButton(
+                onClick = onToggleDarkMode,
+                modifier = Modifier.testTag("theme_toggle_button"),
+              ) {
+                Icon(
+                  imageVector = if (isDarkMode) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                  contentDescription = stringResource(R.string.cd_toggle_theme),
+                  tint = palette.redAccent,
+                )
+              }
+            }
+            Surface(
+              color = MaterialTheme.colorScheme.surface,
+              shape = PillShape,
+              border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+              modifier = Modifier.padding(end = 8.dp),
+            ) {
+              IconButton(
+                onClick = { showResetDialog = true },
+                modifier = Modifier.testTag("reset_plan_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.RestartAlt,
+                  contentDescription = stringResource(R.string.cd_reset_plan),
+                  tint = palette.redAccent,
+                )
+              }
+            }
+          },
+        )
+      },
+    ) { innerPadding ->
     BoxWithConstraints(
       modifier = Modifier
         .fillMaxSize()
@@ -265,12 +305,20 @@ fun ArawanBudgetScreen(
           type = "text/plain"
           putExtra(Intent.EXTRA_TEXT, summaryPreview)
         }
-        context.startActivity(Intent.createChooser(shareIntent, "Share Survival Summary"))
+        try {
+          context.startActivity(Intent.createChooser(shareIntent, "Share Survival Summary"))
+        } catch (_: Exception) {
+          scope.launch { snackbarHostState.showSnackbar("No share app available on this device.") }
+        }
       }
 
       val handleOpenKofi: () -> Unit = {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(KOFI_URL))
-        context.startActivity(intent)
+        try {
+          context.startActivity(intent)
+        } catch (_: Exception) {
+          scope.launch { snackbarHostState.showSnackbar("Could not open browser. Visit ko-fi.com/handlevaultofficial") }
+        }
       }
 
       if (isWide) {
@@ -307,6 +355,11 @@ fun ArawanBudgetScreen(
                   onCheckInToday = onCheckInToday,
                 )
                 ForecastAndSavingsCard(state = state)
+                PetsaDePeligroCalculatorCard(
+                  state = state,
+                  onDailySpendInputChange = onCalculatorDailySpendChange,
+                  onSelectPreset = onSelectCalculatorPreset,
+                )
                 WisdomAndCoachCard(
                   state = state,
                   onRefreshQuote = onRefreshWisdom,
@@ -336,6 +389,10 @@ fun ArawanBudgetScreen(
                   onToggleRoundUp = onToggleRoundUp,
                   onSelectRoundUpIncrement = onSelectRoundUpIncrement,
                 )
+                PaisaPisoJarHistoryCard(
+                  state = state,
+                  onToggleRoundUp = onToggleRoundUp,
+                )
                 SummaryAndSupportCard(
                   summaryPreview = summaryPreview,
                   onCopySummary = handleCopySummary,
@@ -350,8 +407,8 @@ fun ArawanBudgetScreen(
         LazyColumn(
           modifier = Modifier
             .fillMaxSize()
-            .widthIn(max = 620.dp),
-          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            .widthIn(max = 520.dp),
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
           item {
@@ -377,6 +434,13 @@ fun ArawanBudgetScreen(
           }
           item {
             ForecastAndSavingsCard(state = state)
+          }
+          item {
+            PetsaDePeligroCalculatorCard(
+              state = state,
+              onDailySpendInputChange = onCalculatorDailySpendChange,
+              onSelectPreset = onSelectCalculatorPreset,
+            )
           }
           item {
             WisdomAndCoachCard(
@@ -411,6 +475,12 @@ fun ArawanBudgetScreen(
             )
           }
           item {
+            PaisaPisoJarHistoryCard(
+              state = state,
+              onToggleRoundUp = onToggleRoundUp,
+            )
+          }
+          item {
             SummaryAndSupportCard(
               summaryPreview = summaryPreview,
               onCopySummary = handleCopySummary,
@@ -424,6 +494,7 @@ fun ArawanBudgetScreen(
         }
       }
     }
+  }
   }
 
   if (showResetDialog) {
